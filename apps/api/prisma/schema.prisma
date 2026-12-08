@@ -1,0 +1,107 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+  binaryTargets   = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+enum TravelPace {
+  RELAXED
+  BALANCED
+  PACKED
+}
+
+enum TripStatus {
+  OPEN
+  CLOSED
+  CANCELLED
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  profile  Profile?
+  trips    Trip[]
+  requests CompanionRequest[]
+
+  @@map("users")
+}
+
+model Profile {
+  id           String                                 @id @default(uuid()) @db.Uuid
+  userId       String                                 @unique @map("user_id") @db.Uuid
+  displayName  String                                 @map("display_name")
+  bio          String?
+  interests    String[]
+  pace         TravelPace                             @default(BALANCED)
+  homeCity     String?                                @map("home_city")
+  homeLocation Unsupported("geography(Point, 4326)")? @map("home_location")
+  createdAt    DateTime                               @default(now()) @map("created_at")
+  updatedAt    DateTime                               @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([interests], type: Gin)
+  @@map("profiles")
+}
+
+model Trip {
+  id              String                                 @id @default(uuid()) @db.Uuid
+  ownerId         String                                 @map("owner_id") @db.Uuid
+  title           String
+  description     String?
+  destinationName String                                 @map("destination_name")
+  destination     Unsupported("geography(Point, 4326)")?
+  startDate       DateTime                               @map("start_date") @db.Date
+  endDate         DateTime                               @map("end_date") @db.Date
+  // whole currency units, single currency for now
+  budgetMin       Int                                    @map("budget_min")
+  budgetMax       Int                                    @map("budget_max")
+  maxCompanions   Int                                    @default(1) @map("max_companions")
+  pace            TravelPace                             @default(BALANCED)
+  status          TripStatus                             @default(OPEN)
+  createdAt       DateTime                               @default(now()) @map("created_at")
+  updatedAt       DateTime                               @updatedAt @map("updated_at")
+
+  owner    User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  requests CompanionRequest[]
+
+  @@index([ownerId])
+  @@index([status, startDate, endDate])
+  @@index([destination], type: Gist)
+  @@map("trips")
+}
+
+model CompanionRequest {
+  id          String        @id @default(uuid()) @db.Uuid
+  tripId      String        @map("trip_id") @db.Uuid
+  senderId    String        @map("sender_id") @db.Uuid
+  message     String?
+  status      RequestStatus @default(PENDING)
+  createdAt   DateTime      @default(now()) @map("created_at")
+  respondedAt DateTime?     @map("responded_at")
+
+  trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, senderId])
+  @@index([senderId])
+  @@index([tripId, status])
+  @@map("companion_requests")
+}

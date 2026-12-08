@@ -6,6 +6,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   CORS_ORIGIN: z.string().min(1),
+  DATABASE_URL: z.string().min(1),
 });
 
 const parsed = envSchema.safeParse(process.env);
