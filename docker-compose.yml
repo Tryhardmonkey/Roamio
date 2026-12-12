@@ -31,12 +31,15 @@ services:
     build:
       context: .
       dockerfile: apps/api/Dockerfile
+    env_file:
+      - ./apps/api/.env
     environment:
       NODE_ENV: development
       PORT: 4000
       LOG_LEVEL: debug
       CORS_ORIGIN: http://localhost
       DATABASE_URL: postgresql://roamio:roamio_dev_password@postgres:5432/roamio
+      REDIS_URL: redis://redis:6379
     volumes:
       - ./apps/api/src:/app/apps/api/src:z
     depends_on:

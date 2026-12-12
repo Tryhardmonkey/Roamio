@@ -19,6 +19,9 @@ jobs:
       # Dummy value: this job does not talk to a database (see note below).
       DATABASE_URL: postgresql://roamio:roamio@localhost:5432/roamio?schema=public
       NODE_ENV: test
+      JWT_ACCESS_SECRET: ci-only-access-secret-not-for-real-use-0000
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-not-for-real-use-0000
+      REDIS_URL: redis://localhost:6379
 
     steps:
       - uses: actions/checkout@v4
