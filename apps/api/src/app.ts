@@ -6,16 +6,20 @@ import { env } from './config/env.js';
 import { logger } from './lib/logger.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { authRouter } from './modules/auth/auth.routes.js';
+import cookieParser from "cookie-parser";
 
-export function createApp() {
+export async function createApp() {
   const app = express();
 
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
   app.use(express.json());
+  app.use(cookieParser());
   app.use(pinoHttp({ logger }));
 
   app.use('/health', healthRouter);
+  app.use('/auth', authRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
