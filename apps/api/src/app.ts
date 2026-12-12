@@ -7,6 +7,7 @@ import { logger } from './lib/logger.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
+import cookieParser from "cookie-parser";
 
 export async function createApp() {
   const app = express();
@@ -14,6 +15,7 @@ export async function createApp() {
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
   app.use(express.json());
+  app.use(cookieParser());
   app.use(pinoHttp({ logger }));
 
   app.use('/health', healthRouter);
