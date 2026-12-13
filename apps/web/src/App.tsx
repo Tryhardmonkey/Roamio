@@ -1,30 +1,23 @@
-import { useQuery } from '@tanstack/react-query';
-import { apiGet } from './lib/api';
-
-type HealthResponse = {
-  status: string;
-  uptime: number;
-  timestamp: string;
-};
+import { useEffect } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { LoginPage } from './features/auth/LoginPage';
+import { ProtectedRoute } from './features/auth/ProtectedRoute';
+import { RegisterPage } from './features/auth/RegisterPage';
+import { bootstrapSession } from './features/auth/session';
+import { HomePage } from './features/home/HomePage';
 
 export default function App() {
-  const { data, isPending, isError, error } = useQuery({
-    queryKey: ['health'],
-    queryFn: () => apiGet<HealthResponse>('/health'),
-  });
+  useEffect(() => {
+    void bootstrapSession();
+  }, []);
 
   return (
-    <main className="mx-auto max-w-xl p-8">
-      <h1 className="text-3xl font-bold">Roamio</h1>
-      <p className="mt-4 text-sm text-gray-600">API status:</p>
-
-      {isPending && <p>Checking...</p>}
-      {isError && <p className="text-red-600">Error: {error.message}</p>}
-      {data && (
-        <pre className="mt-2 rounded bg-gray-100 p-4 text-sm">
-          {JSON.stringify(data, null, 2)}
-        </pre>
-      )}
-    </main>
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<HomePage />} />
+      </Route>
+    </Routes>
   );
 }
