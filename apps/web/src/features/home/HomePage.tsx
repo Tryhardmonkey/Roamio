@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../auth/auth-api';
 import { ApiError, api } from '../../lib/api';
 import { useAuthStore } from '../../stores/auth-store';
@@ -59,6 +59,11 @@ export function HomePage() {
         >
           Log out
         </button>
+        <Link 
+            to="/profile"   
+            className="rounded border border-slate-300 px-3 py-2 text-sm">
+            Edit profile
+        </Link>
       </div>
     </main>
   );
