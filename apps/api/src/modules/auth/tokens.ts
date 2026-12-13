@@ -4,7 +4,7 @@ import { env } from '../../config/env.js';
 import { HttpError } from '../../lib/http-error.js';
 import { redis } from '../../lib/redis.js';
 
-export const ACCESS_TTL_SECONDS = 15 * 60;
+export const ACCESS_TTL_SECONDS = 15*60;
 export const REFRESH_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export interface TokenPair {
