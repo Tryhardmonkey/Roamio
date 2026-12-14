@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/require-auth.js';
-import { validateBody, validateParams } from '../../middleware/validate.js';
+import { validateBody, validateParams, validateQuery } from '../../middleware/validate.js';
 import { tripIdParamSchema, tripSchema } from './trip.schemas.js';
 import {
   createTrip,
@@ -9,6 +9,8 @@ import {
   listTripsByOwner,
   updateTrip,
 } from './trip.service.js';
+import { searchTripsQuerySchema, type SearchTripsQuery } from './trip-search.schemas.js';
+import { searchTrips } from './trip-search.service.js';
 
 export const tripRouter = Router();
 
@@ -58,6 +60,14 @@ tripRouter.delete('/:id', validateParams(tripIdParamSchema), async (req, res, ne
   try {
     await deleteTrip(idOf(req.params), req.userId!);
     res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+tripRouter.get('/', validateQuery(searchTripsQuerySchema), async (req, res, next) => {
+  try {
+    res.json(await searchTrips(req.userId!, res.locals.query as SearchTripsQuery));
   } catch (err) {
     next(err);
   }
