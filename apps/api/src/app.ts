@@ -9,6 +9,7 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import cookieParser from "cookie-parser";
 import { profileRouter } from './modules/profiles/profile.routes.js';
+import { tripRouter } from './modules/trips/trip.routes.js';
 
 export async function createApp() {
   const app = express();
@@ -22,7 +23,8 @@ export async function createApp() {
   app.use('/health', healthRouter);
   app.use('/auth', authRouter);
   app.use('/profiles', profileRouter);
-
+  app.use('/trips', tripRouter);
+  
   app.use(notFoundHandler);
   app.use(errorHandler);
 

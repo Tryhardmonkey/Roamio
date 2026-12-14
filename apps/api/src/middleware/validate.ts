@@ -1,20 +1,35 @@
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import type { z } from 'zod';
+
+function reject(res: Response, error: z.ZodError) {
+  res.status(400).json({
+    error: 'Validation failed',
+    details: error.issues.map((i) => ({
+      path: i.path.join('.'),
+      message: i.message,
+    })),
+  });
+}
 
 export const validateBody =
   (schema: z.ZodType): RequestHandler =>
-  (req, res, next) => {
+  (req: Request, res, next) => {
     const result = schema.safeParse(req.body);
     if (!result.success) {
-      res.status(400).json({
-        error: 'Validation failed',
-        details: result.error.issues.map((i) => ({
-          path: i.path.join('.'),
-          message: i.message,
-        })),
-      });
+      reject(res, result.error);
       return;
     }
     req.body = result.data;
+    next();
+  };
+
+export const validateParams =
+  (schema: z.ZodType): RequestHandler =>
+  (req: Request, res, next) => {
+    const result = schema.safeParse(req.params);
+    if (!result.success) {
+      reject(res, result.error);
+      return;
+    }
     next();
   };
