@@ -33,3 +33,15 @@ export const validateParams =
     }
     next();
   };
+
+export const validateQuery =
+  (schema: z.ZodType): RequestHandler =>
+  (req: Request, res, next) => {
+    const result = schema.safeParse(req.query);
+    if (!result.success) {
+      reject(res, result.error);
+      return;
+    }
+    res.locals.query = result.data;
+    next();
+  };

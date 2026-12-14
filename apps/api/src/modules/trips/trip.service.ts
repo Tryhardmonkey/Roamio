@@ -20,15 +20,30 @@ export interface Trip {
   createdAt: Date;
 }
 
-type TripRow = Omit<Trip, 'destination'> & { lat: number | null; lng: number | null };
+export type TripRow = Omit<Trip, 'destination'> & { lat: number | null; lng: number | null };
 
-function toTrip({ lat, lng, ...rest }: TripRow): Trip {
-  return { ...rest, destination: lat === null || lng === null ? null : { lat, lng } };
+export function toTrip(row: TripRow): Trip {
+  return {
+    id: row.id,
+    ownerId: row.ownerId,
+    title: row.title,
+    description: row.description,
+    destinationName: row.destinationName,
+    destination: row.lat === null || row.lng === null ? null : { lat: row.lat, lng: row.lng },
+    startDate: row.startDate,
+    endDate: row.endDate,
+    budgetMin: row.budgetMin,
+    budgetMax: row.budgetMax,
+    maxCompanions: row.maxCompanions,
+    pace: row.pace,
+    status: row.status,
+    createdAt: row.createdAt,
+  };
 }
 
 // One place that knows how a trips row maps to the API shape.
 // to_char works whether the column is `date` or `timestamp`.
-const TRIP_COLUMNS = Prisma.sql`
+export const TRIP_COLUMNS = Prisma.sql`
   t.id,
   t.owner_id AS "ownerId",
   t.title,
