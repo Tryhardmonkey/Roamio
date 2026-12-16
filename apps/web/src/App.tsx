@@ -5,7 +5,12 @@ import { ProtectedRoute } from './features/auth/ProtectedRoute';
 import { RegisterPage } from './features/auth/RegisterPage';
 import { bootstrapSession } from './features/auth/session';
 import { HomePage } from './features/home/HomePage';
+import { AppLayout } from './features/layout/AppLayout';
 import { ProfilePage } from './features/profile/ProfilePage';
+import { CreateTripPage } from './features/trips/CreateTripPage';
+import { MatchesPage } from './features/trips/MatchesPage';
+import { MyTripsPage } from './features/trips/MyTripsPage';
+import { SearchPage } from './features/trips/SearchPage';
 
 export default function App() {
   useEffect(() => {
@@ -17,8 +22,14 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route element={<ProtectedRoute />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/profile" element={<ProfilePage />} />
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/trips" element={<MyTripsPage />} />
+          <Route path="/trips/new" element={<CreateTripPage />} />
+          <Route path="/trips/:id/matches" element={<MatchesPage />} />
+          <Route path="/search" element={<SearchPage />} />
+        </Route>
       </Route>
     </Routes>
   );
