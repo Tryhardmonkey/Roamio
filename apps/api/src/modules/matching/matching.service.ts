@@ -8,6 +8,7 @@ import {
   type MatchResult,
   type MatchSubject,
 } from './scoring.js';
+import { cacheAside, getTripsVersion } from '../../lib/cache.js';
 
 // Bounds the work done in TypeScript. Nearest/earliest candidates win the cap.
 const CANDIDATE_CAP = 500;
@@ -88,24 +89,38 @@ async function fetchCandidates(trip: Trip, userId: string): Promise<Candidate[]>
   });
 }
 
-export async function findMatches(userId: string, tripId: string, limit: number): Promise<TripMatch[]> {
+const MATCHES_TTL_SECONDS = 120;
+
+export async function findMatches(
+  userId: string,
+  tripId: string,
+  limit: number,
+): Promise<{ matches: TripMatch[]; hit: boolean }> {
   const trip = await getTripById(tripId);
-  // 404, not 403: don't reveal that someone else's trip id exists.
+  // Authorization first, so a cached entry can never be served to the wrong user.
   if (trip.ownerId !== userId) {
     throw new HttpError(404, 'Trip not found');
   }
 
-  const seeker = toSubject(trip, await getInterests(userId));
-  const candidates = await fetchCandidates(trip, userId);
+  const version = await getTripsVersion();
+  const { value, hit } = await cacheAside(
+    `cache:v${version}:matches:${tripId}:${limit}`,
+    MATCHES_TTL_SECONDS,
+    async () => {
+      const seeker = toSubject(trip, await getInterests(userId));
+      const candidates = await fetchCandidates(trip, userId);
 
-  return rankCandidates(seeker, candidates, limit).map(({ candidate, match }) => ({
-    trip: candidate.trip,
-    ownerName: candidate.ownerName,
-    score: match.score,
-    components: match.components,
-    overlapDays: match.overlapDays,
-    distanceKm: match.distanceKm,
-    // Only the interests you share are exposed, never the candidate's full list.
-    sharedInterests: match.sharedInterests,
-  }));
+      return rankCandidates(seeker, candidates, limit).map(({ candidate, match }) => ({
+        trip: candidate.trip,
+        ownerName: candidate.ownerName,
+        score: match.score,
+        components: match.components,
+        overlapDays: match.overlapDays,
+        distanceKm: match.distanceKm,
+        sharedInterests: match.sharedInterests,
+      }));
+    },
+  );
+
+  return { matches: value, hit };
 }

@@ -10,7 +10,7 @@ import {
   updateTrip,
 } from './trip.service.js';
 import { searchTripsQuerySchema, type SearchTripsQuery } from './trip-search.schemas.js';
-import { searchTrips } from './trip-search.service.js';
+import { searchTripsCached } from './trip-search.service.js';
 
 export const tripRouter = Router();
 
@@ -67,7 +67,9 @@ tripRouter.delete('/:id', validateParams(tripIdParamSchema), async (req, res, ne
 
 tripRouter.get('/', validateQuery(searchTripsQuerySchema), async (req, res, next) => {
   try {
-    res.json(await searchTrips(req.userId!, res.locals.query as SearchTripsQuery));
+    const { value, hit } = await searchTripsCached(req.userId!, res.locals.query as SearchTripsQuery);
+    res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
+    res.json(value);
   } catch (err) {
     next(err);
   }

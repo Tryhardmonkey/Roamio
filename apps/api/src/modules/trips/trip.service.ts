@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import { prisma } from '../../lib/prisma.js';
 import type { TripInput } from './trip.schemas.js';
+import { bumpTripsVersion } from '../../lib/cache.js';
 
 export interface Trip {
   id: string;
@@ -94,6 +95,7 @@ export async function createTrip(ownerId: string, input: TripInput): Promise<Tri
     )
     RETURNING id
   `;
+  await bumpTripsVersion();
   return getTripById(rows[0]!.id);
 }
 
@@ -117,6 +119,7 @@ export async function updateTrip(id: string, ownerId: string, input: TripInput):
   `;
   // 404 (not 403) for someone else's trip, so ids can't be probed for existence.
   if (affected === 0) throw new HttpError(404, 'Trip not found');
+  await bumpTripsVersion();
   return getTripById(id);
 }
 
@@ -125,4 +128,5 @@ export async function deleteTrip(id: string, ownerId: string): Promise<void> {
     DELETE FROM trips WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid
   `;
   if (affected === 0) throw new HttpError(404, 'Trip not found');
+  await bumpTripsVersion();
 }
