@@ -21,7 +21,9 @@ matchingRouter.get(
     try {
       const { limit } = res.locals.query as { limit: number };
       const { id } = req.params as { id: string };
-      res.json({ matches: await findMatches(req.userId!, id, limit) });
+      const { matches, hit } = await findMatches(req.userId!, id, limit);
+      res.setHeader('X-Cache', hit ? 'HIT' : 'MISS');
+      res.json({ matches });
     } catch (err) {
       next(err);
     }

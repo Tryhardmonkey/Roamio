@@ -4,8 +4,11 @@ import { prisma } from '../../lib/prisma.js';
 import { decodeCursor, encodeCursor } from './trip-cursor.js';
 import type { SearchTripsQuery } from './trip-search.schemas.js';
 import { TRIP_COLUMNS, toTrip, type Trip, type TripRow } from './trip.service.js';
+import { cacheAside, getTripsVersion, hashParts } from '../../lib/cache.js';
 
 type SearchRow = TripRow & { sortKey: string; distance_m: number | null };
+
+const SEARCH_TTL_SECONDS = 60;
 
 export interface TripSearchResult {
   trips: (Trip & { distanceKm: number | null })[];
@@ -85,4 +88,15 @@ export async function searchTrips(userId: string, q: SearchTripsQuery): Promise<
     })),
     nextCursor,
   };
+}
+
+export async function searchTripsCached(userId: string, q: SearchTripsQuery) {
+  const version = await getTripsVersion();
+  // An array has a fixed order, so equal queries always hash to the same key.
+  const hash = hashParts([
+    q.lat, q.lng, q.radiusKm, q.from, q.to, q.minBudget, q.maxBudget, q.pace, q.limit, q.cursor ?? null,
+  ]);
+  return cacheAside(`cache:v${version}:search:${userId}:${hash}`, SEARCH_TTL_SECONDS, () =>
+    searchTrips(userId, q),
+  );
 }

@@ -1,6 +1,7 @@
 import { HttpError } from '../../lib/http-error.js';
 import { prisma } from '../../lib/prisma.js';
 import type { UpdateProfileInput } from './profile.schemas.js';
+import { bumpTripsVersion } from '../../lib/cache.js';
 
 async function readLocation(userId: string) {
   // home_location is `Unsupported` in Prisma, so it can only be read with raw SQL.
@@ -52,5 +53,6 @@ export async function upsertProfile(userId: string, input: UpdateProfileInput) {
     }
   });
 
+  await bumpTripsVersion(); // profile changes can affect trip matches
   return getProfile(userId);
 }
