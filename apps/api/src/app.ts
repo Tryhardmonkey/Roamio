@@ -11,12 +11,19 @@ import cookieParser from "cookie-parser";
 import { profileRouter } from './modules/profiles/profile.routes.js';
 import { tripRouter } from './modules/trips/trip.routes.js';
 import { matchingRouter } from './modules/matching/matching.routes.js'
+import { RATE_LIMITS } from './config/rate-limits.js';
+import { clientIp, rateLimit } from './middleware/rate-limit.js';
 
 export async function createApp() {
   const app = express();
 
+  app.set('trust proxy', 1);
+
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+
+  app.use(rateLimit(RATE_LIMITS.api, clientIp, { skip: (req) => req.path.startsWith('/health') }));
+  
   app.use(express.json());
   app.use(cookieParser());
   app.use(pinoHttp({ logger }));

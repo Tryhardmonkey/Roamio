@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type Response, type Request } from 'express';
 import { HttpError } from '../../lib/http-error.js';
 import { prisma } from '../../lib/prisma.js';
 import { requireAuth } from '../../middleware/require-auth.js';
@@ -11,6 +11,9 @@ import {
   revokeRefreshToken,
   rotateRefreshToken,
 } from './tokens.js';
+import { RATE_LIMITS } from '../../config/rate-limits.js';
+import { hashParts } from '../../lib/cache.js';
+import { clientIp, rateLimit } from '../../middleware/rate-limit.js';
 
 export const authRouter = Router();
 
@@ -34,7 +37,13 @@ function clearRefreshCookie(res: Response) {
   res.clearCookie(REFRESH_COOKIE, { path: COOKIE_PATH });
 }
 
-authRouter.post('/register', validateBody(registerSchema), async (req, res, next) => {
+const loginAccountKey = (req: Request) =>
+  hashParts([req.ip, (req.body as { email: string }).email]);
+
+authRouter.post('/register',
+  rateLimit(RATE_LIMITS.registerIp, clientIp),
+  validateBody(registerSchema),
+  async (req, res, next) => {
   try {
     const user = await registerUser(req.body);
     const { accessToken, refreshToken } = await issueTokens(user.id);
@@ -45,7 +54,11 @@ authRouter.post('/register', validateBody(registerSchema), async (req, res, next
   }
 });
 
-authRouter.post('/login', validateBody(loginSchema), async (req, res, next) => {
+authRouter.post('/login', 
+  rateLimit(RATE_LIMITS.loginIp, clientIp),
+  validateBody(loginSchema),
+  rateLimit(RATE_LIMITS.loginAccount, loginAccountKey),
+  async (req, res, next) => {
   try {
     const user = await authenticateUser(req.body);
     const { accessToken, refreshToken } = await issueTokens(user.id);
