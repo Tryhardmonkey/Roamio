@@ -8,6 +8,11 @@ const server = app.listen(env.PORT, () => {
   logger.info(`API listening on port ${env.PORT}`);
 });
 
+// Nginx reuses upstream connections for up to 60s. Node must keep them open longer,
+// or an idle connection can be closed just as Nginx reuses it (a rare 502).
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+
 function shutdown(signal: string) {
   logger.info(`${signal} received, shutting down`);
   server.close(() => process.exit(0));
