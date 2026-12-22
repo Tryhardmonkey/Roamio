@@ -5,6 +5,7 @@ const redisMock = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), incr: vi.fn() 
 
 vi.mock('./redis.js', () => ({ redis: redisMock }));
 vi.mock('./logger.js', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock('../config/env.js', () => ({ env: { CACHE_ENABLED: true } }));
 
 import { bumpTripsVersion, cacheAside, getTripsVersion, hashParts } from './cache.js';
 
@@ -88,5 +89,24 @@ describe('hashParts', () => {
   it('is stable for equal input and different for different input', () => {
     expect(hashParts([1, 'a', null])).toBe(hashParts([1, 'a', null]));
     expect(hashParts([1, 'a', null])).not.toBe(hashParts([2, 'a', null]));
+  });
+});
+
+describe('when caching is disabled', () => {
+  it('always calls the loader and never touches Redis', async () => {
+    vi.resetModules();
+    vi.doMock('../config/env.js', () => ({ env: { CACHE_ENABLED: false } }));
+    const disabled = await import('./cache.js');
+    const loader = vi.fn(async () => 'fresh');
+
+    expect(await disabled.cacheAside('k', 60, loader)).toEqual({ value: 'fresh', hit: false });
+    expect(await disabled.cacheAside('k', 60, loader)).toEqual({ value: 'fresh', hit: false });
+    expect(loader).toHaveBeenCalledTimes(2);
+
+    expect(await disabled.getTripsVersion()).toBe(0);
+    await disabled.bumpTripsVersion();
+    expect(redisMock.get).not.toHaveBeenCalled();
+    expect(redisMock.set).not.toHaveBeenCalled();
+    expect(redisMock.incr).not.toHaveBeenCalled();
   });
 });

@@ -15,4 +15,18 @@ export default tseslint.config(
     },
   },
   prettier,
+  {
+    // k6 scripts run inside k6, which provides these globals at runtime.
+    files: ['loadtest/**/*.js'],
+    languageOptions: {
+      globals: { __ENV: 'readonly', __VU: 'readonly', __ITER: 'readonly', console: 'readonly' },
+    },
+  },
+  {
+    // Plain Node script.
+    files: ['loadtest/**/*.mjs'],
+    languageOptions: {
+      globals: { console: 'readonly', URL: 'readonly' },
+    },
+  },
 );

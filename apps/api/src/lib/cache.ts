@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
+import { env } from '../config/env.js';
 import { logger } from './logger.js';
 import { redis } from './redis.js';
 
 const VERSION_KEY = 'cache:trips:version';
 
 export async function getTripsVersion(): Promise<number> {
+  if (!env.CACHE_ENABLED) return 0;
   try {
     const raw = await redis.get(VERSION_KEY);
     return raw ? Number(raw) : 0;
@@ -16,6 +18,7 @@ export async function getTripsVersion(): Promise<number> {
 
 /** Call AFTER the database write has committed. Invalidates every cached trip query. */
 export async function bumpTripsVersion(): Promise<void> {
+  if (!env.CACHE_ENABLED) return;
   try {
     await redis.incr(VERSION_KEY);
   } catch (err) {
@@ -35,6 +38,11 @@ export async function cacheAside<T>(
   ttlSeconds: number,
   loader: () => Promise<T>,
 ): Promise<{ value: T; hit: boolean }> {
+  // Benchmark switch: bypass the cache entirely.
+  if (!env.CACHE_ENABLED) {
+    return { value: await loader(), hit: false };
+  }
+
   try {
     const cached = await redis.get(key);
     if (cached !== null) {
