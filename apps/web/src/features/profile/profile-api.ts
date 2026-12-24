@@ -1,7 +1,7 @@
 import { api } from '../../lib/api';
 
 // Must match the TravelPace enum in apps/api/prisma/schema.prisma
-export const PACES = ['RELAXED', 'BALANCED', 'ADVENTUROUS'] as const;
+export const PACES = ['RELAXED', 'BALANCED', 'PACKED'] as const;
 export type Pace = (typeof PACES)[number];
 
 export interface GeoPoint {
