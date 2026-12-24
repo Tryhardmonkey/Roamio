@@ -1,8 +1,9 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, type TripStatus } from '@prisma/client';
 import { HttpError } from '../../lib/http-error.js';
 import { prisma } from '../../lib/prisma.js';
 import type { TripInput } from './trip.schemas.js';
 import { bumpTripsVersion } from '../../lib/cache.js';
+import { tripStatusAfter } from '../requests/request-state.js';
 
 export interface Trip {
   id: string;
@@ -100,25 +101,54 @@ export async function createTrip(ownerId: string, input: TripInput): Promise<Tri
 }
 
 export async function updateTrip(id: string, ownerId: string, input: TripInput): Promise<Trip> {
-  // Ownership is part of the WHERE clause: check and write happen in one statement,
-  // so there is no window between "is it yours?" and "change it".
-  const affected = await prisma.$executeRaw`
-    UPDATE trips SET
-      title = ${input.title},
-      description = ${input.description},
-      destination_name = ${input.destinationName},
-      destination = ST_SetSRID(ST_MakePoint(${input.destination.lng}::float8, ${input.destination.lat}::float8), 4326)::geography,
-      start_date = ${input.startDate}::date,
-      end_date = ${input.endDate}::date,
-      budget_min = ${input.budgetMin},
-      budget_max = ${input.budgetMax},
-      max_companions = ${input.maxCompanions},
-      pace = ${input.pace}::"TravelPace",
-      updated_at = now()
-    WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid
-  `;
-  // 404 (not 403) for someone else's trip, so ids can't be probed for existence.
-  if (affected === 0) throw new HttpError(404, 'Trip not found');
+  await prisma.$transaction(async (tx) => {
+    // Same lock the request workflow takes, so the accepted count can't change under us.
+    // Ownership is part of the WHERE clause: check and lock in one statement.
+    const locked = await tx.$queryRaw<{ status: string }[]>`
+      SELECT status::text AS status FROM trips
+      WHERE id = ${id}::uuid AND owner_id = ${ownerId}::uuid
+      FOR UPDATE
+    `;
+    const current = locked[0];
+    // 404 (not 403) for someone else's trip, so ids can't be probed for existence.
+    if (!current) throw new HttpError(404, 'Trip not found');
+
+    const counted = await tx.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM companion_requests
+      WHERE trip_id = ${id}::uuid AND status = 'ACCEPTED'::"RequestStatus"
+    `;
+    const accepted = counted[0]?.n ?? 0;
+    if (input.maxCompanions < accepted) {
+      throw new HttpError(
+        409,
+        `${accepted} companions are already accepted, so maxCompanions cannot be lower`,
+      );
+    }
+
+    const status = tripStatusAfter({
+      status: current.status as TripStatus,
+      maxCompanions: input.maxCompanions,
+      acceptedCount: accepted,
+    });
+
+    await tx.$executeRaw`
+      UPDATE trips SET
+        title = ${input.title},
+        description = ${input.description ?? null}::text,
+        destination_name = ${input.destinationName},
+        destination = ST_SetSRID(ST_MakePoint(${input.destination.lng}::float8, ${input.destination.lat}::float8), 4326)::geography,
+        start_date = ${input.startDate}::date,
+        end_date = ${input.endDate}::date,
+        budget_min = ${input.budgetMin},
+        budget_max = ${input.budgetMax},
+        max_companions = ${input.maxCompanions},
+        pace = ${input.pace}::"TravelPace",
+        status = ${status}::"TripStatus",
+        updated_at = now()
+      WHERE id = ${id}::uuid
+    `;
+  });
+
   await bumpTripsVersion();
   return getTripById(id);
 }
