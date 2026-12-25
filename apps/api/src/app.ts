@@ -14,6 +14,7 @@ import { matchingRouter } from './modules/matching/matching.routes.js'
 import { RATE_LIMITS } from './config/rate-limits.js';
 import { clientIp, rateLimit } from './middleware/rate-limit.js';
 import { requestsRouter, tripRequestsRouter } from './modules/requests/request.routes.js';
+import { notificationsRouter} from './modules/notifications/notification.routes.js';
 
 export async function createApp() {
   const app = express();
@@ -36,7 +37,8 @@ export async function createApp() {
   app.use('/trips', matchingRouter);
   app.use('/trips', tripRequestsRouter);
   app.use('/requests', requestsRouter);
-
+  app.use('/notifications', notificationsRouter);
+  
   app.use(notFoundHandler);
   app.use(errorHandler);
 

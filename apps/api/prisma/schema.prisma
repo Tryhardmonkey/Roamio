@@ -39,6 +39,7 @@ model User {
   profile  Profile?
   trips    Trip[]
   requests CompanionRequest[]
+  notifications Notification[]
 
   @@map("users")
 }
@@ -104,4 +105,39 @@ model CompanionRequest {
   @@index([senderId])
   @@index([tripId, status])
   @@map("companion_requests")
+}
+
+enum NotificationType {
+  REQUEST_CREATED
+  REQUEST_ACCEPTED
+  REQUEST_DECLINED
+  REQUEST_CANCELLED
+}
+
+enum EmailState {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Notification {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @map("user_id") @db.Uuid
+  type          NotificationType
+  title         String
+  body          String
+  tripId        String?          @map("trip_id") @db.Uuid
+  requestId     String?          @map("request_id") @db.Uuid
+  readAt        DateTime?        @map("read_at")
+  emailState    EmailState       @default(PENDING) @map("email_state")
+  emailSentAt   DateTime?        @map("email_sent_at")
+  emailAttempts Int              @default(0) @map("email_attempts")
+  lastError     String?          @map("last_error")
+  createdAt     DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([emailState, createdAt])
+  @@map("notifications")
 }

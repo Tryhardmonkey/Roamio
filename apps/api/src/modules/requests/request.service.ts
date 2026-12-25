@@ -1,14 +1,20 @@
-import { Prisma, type RequestStatus, type TripStatus } from '@prisma/client';
+import { Prisma, type NotificationType, type RequestStatus, type TripStatus } from '@prisma/client';
 import { bumpTripsVersion } from '../../lib/cache.js';
 import { emitDomainEvent } from '../../lib/events.js';
 import { HttpError } from '../../lib/http-error.js';
 import { prisma } from '../../lib/prisma.js';
+import {
+  createNotificationInTx,
+  displayNameOf,
+  enqueueAfterCommit,
+} from '../notifications/notification.service.js';
 import { getTripById } from '../trips/trip.service.js';
 import { applyAction, tripStatusAfter, type Actor, type RequestAction } from './request-state.js';
 
 interface LockedTrip {
   id: string;
   ownerId: string;
+  title: string;
   status: TripStatus;
   maxCompanions: number;
 }
@@ -19,7 +25,7 @@ interface LockedTrip {
  */
 async function lockTrip(tx: Prisma.TransactionClient, tripId: string): Promise<LockedTrip> {
   const rows = await tx.$queryRaw<LockedTrip[]>`
-    SELECT id, owner_id AS "ownerId", status::text AS status, max_companions AS "maxCompanions"
+    SELECT id, owner_id AS "ownerId", title, status::text AS status, max_companions AS "maxCompanions"
     FROM trips
     WHERE id = ${tripId}::uuid
     FOR UPDATE
@@ -30,7 +36,7 @@ async function lockTrip(tx: Prisma.TransactionClient, tripId: string): Promise<L
 }
 
 export async function createRequest(senderId: string, tripId: string, message: string | undefined) {
-  const { request, ownerId } = await prisma.$transaction(async (tx) => {
+  const { request, ownerId, notificationId } = await prisma.$transaction(async (tx) => {
     const trip = await lockTrip(tx, tripId);
     if (trip.ownerId === senderId) {
       throw new HttpError(400, 'You cannot request to join your own trip');
@@ -42,24 +48,32 @@ export async function createRequest(senderId: string, tripId: string, message: s
     const existing = await tx.companionRequest.findUnique({
       where: { tripId_senderId: { tripId, senderId } },
     });
+    if (existing && existing.status !== 'CANCELLED') {
+      throw new HttpError(409, 'You already have a request for this trip');
+    }
 
-    if (!existing) {
-      const created = await tx.companionRequest.create({
-        data: { tripId, senderId, message: message ?? null },
-      });
-      return { request: created, ownerId: trip.ownerId };
-    }
-    if (existing.status === 'CANCELLED') {
-      // Withdrawn requests can be re-sent: revive the same row (there is one per sender and trip).
-      const revived = await tx.companionRequest.update({
-        where: { id: existing.id },
-        data: { status: 'PENDING', message: message ?? null, respondedAt: null, createdAt: new Date() },
-      });
-      return { request: revived, ownerId: trip.ownerId };
-    }
-    throw new HttpError(409, 'You already have a request for this trip');
+    // A withdrawn request is revived (there is one row per sender and trip).
+    const saved = existing
+      ? await tx.companionRequest.update({
+          where: { id: existing.id },
+          data: { status: 'PENDING', message: message ?? null, respondedAt: null, createdAt: new Date() },
+        })
+      : await tx.companionRequest.create({ data: { tripId, senderId, message: message ?? null } });
+
+    // Same transaction as the request itself: if the request exists, so does its notification.
+    const id = await createNotificationInTx(tx, {
+      userId: trip.ownerId,
+      type: 'REQUEST_CREATED',
+      tripId,
+      requestId: saved.id,
+      tripTitle: trip.title,
+      actorName: await displayNameOf(tx, senderId),
+    });
+
+    return { request: saved, ownerId: trip.ownerId, notificationId: id };
   });
 
+  await enqueueAfterCommit([notificationId]);
   emitDomainEvent('request.created', {
     requestId: request.id,
     tripId,
@@ -75,6 +89,13 @@ const EVENT_FOR_ACTION = {
   decline: 'request.declined',
   cancel: 'request.cancelled',
 } as const;
+
+// Who gets told, and what, when each action happens.
+const NOTIFY: Record<RequestAction, { type: NotificationType; to: Actor }> = {
+  accept: { type: 'REQUEST_ACCEPTED', to: 'SENDER' },
+  decline: { type: 'REQUEST_DECLINED', to: 'SENDER' },
+  cancel: { type: 'REQUEST_CANCELLED', to: 'OWNER' },
+};
 
 export async function transitionRequest(userId: string, requestId: string, action: RequestAction) {
   // Needed only to know which trip to lock; the request is re-read under the lock below.
@@ -104,10 +125,7 @@ export async function transitionRequest(userId: string, requestId: string, actio
           `Only the ${action === 'cancel' ? 'sender' : 'trip owner'} can ${action} a request`,
         );
       }
-        throw new HttpError(
-          409,
-          `Cannot ${action} a request that is ${request.status.toLowerCase()}`
-        );
+      throw new HttpError(409, `Cannot ${action} a request that is ${request.status.toLowerCase()}`);
     }
 
     if (outcome.to === 'ACCEPTED') {
@@ -139,16 +157,28 @@ export async function transitionRequest(userId: string, requestId: string, actio
       `;
     }
 
+    const notify = NOTIFY[action];
+    const notificationId = await createNotificationInTx(tx, {
+      userId: notify.to === 'OWNER' ? trip.ownerId : request.senderId,
+      type: notify.type,
+      tripId: trip.id,
+      requestId,
+      tripTitle: trip.title,
+      actorName: await displayNameOf(tx, userId),
+    });
+
     return {
       request: updated,
       trip: { id: trip.id, status: tripStatus },
       ownerId: trip.ownerId,
       tripChanged,
+      notificationId,
     };
   });
 
   // Only OPEN trips appear in search and matches, so a status change invalidates those caches.
   if (result.tripChanged) await bumpTripsVersion();
+  await enqueueAfterCommit([result.notificationId]);
 
   emitDomainEvent(EVENT_FOR_ACTION[action], {
     requestId,

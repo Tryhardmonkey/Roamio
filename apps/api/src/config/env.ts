@@ -12,6 +12,9 @@ const envSchema = z.object({
   REDIS_URL: z.string().url(),
   RATE_LIMIT_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   CACHE_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
+  SMTP_HOST: z.string().default('localhost'),
+  SMTP_PORT: z.coerce.number().int().default(1025),
+  MAIL_FROM: z.string().default('Roamio <no-reply@roamio.local>'),
 });
 
 const parsed = envSchema.safeParse(process.env);
