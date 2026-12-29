@@ -40,6 +40,7 @@ model User {
   trips    Trip[]
   requests CompanionRequest[]
   notifications Notification[]
+  messages Message[]
 
   @@map("users")
 }
@@ -82,6 +83,7 @@ model Trip {
 
   owner    User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   requests CompanionRequest[]
+  messages Message[]
 
   @@index([ownerId])
   @@index([status, startDate, endDate])
@@ -140,4 +142,18 @@ model Notification {
   @@index([userId, createdAt(sort: Desc)])
   @@index([emailState, createdAt])
   @@map("notifications")
+}
+
+model Message {
+  id        String   @id @default(uuid()) @db.Uuid
+  tripId    String   @map("trip_id") @db.Uuid
+  senderId  String   @map("sender_id") @db.Uuid
+  body      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([tripId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("messages")
 }

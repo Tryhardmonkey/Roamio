@@ -8,4 +8,6 @@ export const RATE_LIMITS = {
   loginAccount: { name: 'login-ip-email', limit: 10, windowMs: 15 * MINUTE, failOpen: false },
   registerIp: { name: 'register-ip', limit: 10, windowMs: 60 * MINUTE, failOpen: false },
   requestCreate: { name: 'request-create-user', limit: 20, windowMs: 60 * MINUTE, failOpen: true },
+  chatMessage: { name: 'chat-message-user', limit: 60, windowMs: MINUTE, failOpen: true },
+  socketConnect: { name: 'socket-connect-ip', limit: 60, windowMs: MINUTE, failOpen: true },
 } as const satisfies Record<string, RateLimitRule>;
