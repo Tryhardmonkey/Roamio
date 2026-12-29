@@ -84,3 +84,16 @@ export function verifyAccessToken(token: string): string {
     throw new HttpError(401, 'Invalid or expired access token');
   }
 }
+
+/** Like verifyAccessToken, but also returns the expiry, which a long-lived socket needs. */
+export function verifyAccessTokenClaims(token: string): { userId: string; expiresAtMs: number } {
+  try {
+    const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'] });
+    if (typeof payload === 'string' || !payload.sub || typeof payload.exp !== 'number') {
+      throw new Error('Missing claims');
+    }
+    return { userId: payload.sub, expiresAtMs: payload.exp * 1000 };
+  } catch {
+    throw new HttpError(401, 'Invalid or expired access token');
+  }
+}

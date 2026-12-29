@@ -15,6 +15,7 @@ import { RATE_LIMITS } from './config/rate-limits.js';
 import { clientIp, rateLimit } from './middleware/rate-limit.js';
 import { requestsRouter, tripRequestsRouter } from './modules/requests/request.routes.js';
 import { notificationsRouter} from './modules/notifications/notification.routes.js';
+import { chatRouter } from './modules/chat/chat.routes.js';
 
 export async function createApp() {
   const app = express();
@@ -36,6 +37,7 @@ export async function createApp() {
   app.use('/trips', tripRouter);
   app.use('/trips', matchingRouter);
   app.use('/trips', tripRequestsRouter);
+  app.use('/trips', chatRouter);
   app.use('/requests', requestsRouter);
   app.use('/notifications', notificationsRouter);
   
