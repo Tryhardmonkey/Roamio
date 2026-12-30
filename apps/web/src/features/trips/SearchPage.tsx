@@ -7,6 +7,7 @@ import { PACES, type Pace } from '../profile/profile-api';
 import { DestinationPicker } from './DestinationPicker';
 import { TripCard } from './TripCard';
 import { tripsApi, type SearchFilters } from './trips-api';
+import { RequestToJoin } from '../requests/RequestToJoin';
 
 function optionalNumber(text: string): number | undefined | 'invalid' {
   if (text.trim() === '') return undefined;
@@ -176,7 +177,7 @@ export function SearchPage() {
       )}
 
       {trips.map((trip) => (
-        <TripCard key={trip.id} trip={trip} />
+        <TripCard key={trip.id} trip={trip} actions={<RequestToJoin tripId={trip.id} />} />
       ))}
 
       {query.hasNextPage && (
