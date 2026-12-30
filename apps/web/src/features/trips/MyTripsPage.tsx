@@ -49,6 +49,12 @@ export function MyTripsPage() {
               >
                 Delete
               </button>
+              <Link to={`/trips/${trip.id}/requests`} className={secondaryButton}>
+                Requests
+              </Link>
+              <Link to={`/trips/${trip.id}/chat`} className={secondaryButton}>
+                Chat
+              </Link>
             </>
           }
         />

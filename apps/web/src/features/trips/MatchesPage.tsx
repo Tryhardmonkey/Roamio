@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { TripCard } from './TripCard';
 import { tripsApi, type TripMatch } from './trips-api';
+import { RequestToJoin } from '../requests/RequestToJoin';
 
 function ScoreBar({ label, value }: { label: string; value: number }) {
   return (
@@ -32,7 +33,7 @@ function MatchCard({ match }: { match: TripMatch }) {
         </span>
       </div>
 
-      <TripCard trip={match.trip} />
+      <TripCard trip={match.trip} actions={<RequestToJoin tripId={match.trip.id} />} />
 
       <div className="grid grid-cols-2 gap-3">
         <ScoreBar label="Dates" value={match.components.dates} />
